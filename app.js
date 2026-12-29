@@ -250,6 +250,7 @@ function getStatusTagClass(status, tier) {
 }
 
 function getFilteredStops() {
+  if (state.statusFilter === 'unlisted') return [];
   const q = state.searchQuery.trim().toLowerCase();
   const inCorridorMode = state.activeTab === 'corridor' && state.corridorMatches.length > 0;
   const corridorByKey = new Map(state.corridorMatches.map((m) => [stopKey(m.stop), m]));
@@ -279,6 +280,26 @@ function getFilteredStops() {
 
   results.sort((a, b) => a.distMi - b.distMi);
   return results;
+}
+
+function getFilteredCandidates() {
+  if (['Visited', 'Top Tier 1', 'top', 'fav', 'Needs Review'].includes(state.statusFilter)) {
+    return [];
+  }
+  const q = state.searchQuery.trim().toLowerCase();
+  const list = [];
+  for (const c of state.candidates) {
+    if (state.dismissed.has(c.place_id)) continue;
+    if (state.typeFilter !== 'all' && c.store_type !== state.typeFilter) continue;
+    if (q) {
+      const hay = `${c.name} ${c.address || ''} ${c.store_type || ''}`.toLowerCase();
+      if (!hay.includes(q)) continue;
+    }
+    const distMi = haversineMiles(state.anchorPos.lat, state.anchorPos.lng, c.lat, c.lng);
+    list.push({ cand: c, distMi });
+  }
+  list.sort((a, b) => a.distMi - b.distMi);
+  return list;
 }
 
 function updateCounts() {
@@ -343,8 +364,7 @@ function renderCandidateMarkers() {
   for (const m of candidateMarkers.values()) m.map = null;
   candidateMarkers.clear();
 
-  for (const c of state.candidates) {
-    if (state.dismissed.has(c.place_id)) continue;
+  for (const { cand: c } of getFilteredCandidates()) {
     const el = document.createElement('div');
     el.className = 'pin-marker candidate';
     el.textContent = '+';
@@ -368,17 +388,21 @@ function renderNearbyList(filtered) {
   listEl.innerHTML = '';
 
   const visible = filtered.filter((item) => item.highlighted);
-  const visibleCandidates = state.candidates.filter((c) => !state.dismissed.has(c.place_id));
+  const visibleCandidates = getFilteredCandidates();
 
-  $('list-summary').textContent =
-    state.radiusMiles > 0
-      ? `${visible.length} saved within ${state.radiusMiles} mi` +
-        (visibleCandidates.length ? ` · ${visibleCandidates.length} unlisted` : '')
-      : `${visible.length} saved stops`;
+  if (state.statusFilter === 'unlisted') {
+    $('list-summary').textContent = `${visibleCandidates.length} unlisted scan spots`;
+  } else {
+    $('list-summary').textContent =
+      state.radiusMiles > 0
+        ? `${visible.length} saved within ${state.radiusMiles} mi` +
+          (visibleCandidates.length ? ` · ${visibleCandidates.length} unlisted` : '')
+        : `${visible.length} saved stops` +
+          (visibleCandidates.length ? ` · ${visibleCandidates.length} unlisted` : '');
+  }
 
   if (visibleCandidates.length) {
-    for (const c of visibleCandidates) {
-      const distMi = haversineMiles(state.anchorPos.lat, state.anchorPos.lng, c.lat, c.lng);
+    for (const { cand: c, distMi } of visibleCandidates) {
       const row = document.createElement('div');
       row.className = 'stop-row candidate';
       row.innerHTML = `
@@ -405,7 +429,9 @@ function renderNearbyList(filtered) {
     const empty = document.createElement('div');
     empty.className = 'hint-text';
     empty.style.padding = '16px 8px';
-    empty.textContent = 'No saved stops inside this ring. Pan the map, widen the radius, or tap "Scan this area for unlisted thrifts".';
+    empty.textContent = state.statusFilter === 'unlisted'
+      ? 'No unlisted scan pins yet. Tap "Scan this area for unlisted thrifts" above to search here.'
+      : 'No saved stops inside this ring. Pan the map, widen the radius, or tap "Scan this area for unlisted thrifts".';
     listEl.appendChild(empty);
     return;
   }
