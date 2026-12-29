@@ -1437,9 +1437,13 @@ function wireUI() {
   });
 
   // Mobile drawer toggle
-  $('btn-mobile-drawer').addEventListener('click', () => {
-    $('sidebar').classList.toggle('collapsed');
-  });
+  const toggleMobileDrawer = () => {
+    const collapsed = $('sidebar').classList.toggle('collapsed');
+    const lbl = $('drawer-handle-label');
+    if (lbl) lbl.textContent = collapsed ? 'Tap to open stops & filters' : 'Tap to show more map';
+  };
+  $('btn-mobile-drawer')?.addEventListener('click', toggleMobileDrawer);
+  $('btn-drawer-handle')?.addEventListener('click', toggleMobileDrawer);
 
   // Keyboard shortcuts for Quick Triage (only when not typing in an input)
   document.addEventListener('keydown', (e) => {
