@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Thrift &amp; Sourcing Map</title>
+  <meta name="theme-color" content="#1f5f4a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Thrift Map" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <h1>Thrift Map</h1>
+        <span id="stop-counter" class="pill-muted">Loading...</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-triage" class="btn btn-primary" type="button">Quick Triage <span id="triage-count" class="badge">0</span></button>
+        <button id="btn-sync" class="btn btn-ghost" type="button" title="Google Sheet sync settings">Sheet Sync</button>
+        <button id="btn-copy-ai" class="btn btn-ghost" type="button" title="Copy filtered stops formatted for AI run planning">Copy for AI</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside id="sidebar" class="sidebar">
+        <div class="tabs">
+          <button class="tab active" data-tab="nearby" type="button">Nearby &amp; Filters</button>
+          <button class="tab" data-tab="corridor" type="button">Along Route</button>
+        </div>
+
+        <!-- TAB 1: NEARBY & FILTERS -->
+        <section id="tab-nearby" class="tab-panel active">
+          <div class="control-block">
+            <div class="row-between">
+              <span class="label">Proximity Ring</span>
+              <div class="segmented" id="anchor-mode">
+                <button class="seg active" data-mode="pan" type="button">Pan &amp; Scan</button>
+                <button class="seg" data-mode="gps" type="button">Near Me (GPS)</button>
+              </div>
+            </div>
+            <div class="pill-row" id="radius-pills">
+              <button class="pill" data-miles="2" type="button">2 mi</button>
+              <button class="pill active" data-miles="5" type="button">5 mi</button>
+              <button class="pill" data-miles="10" type="button">10 mi</button>
+              <button class="pill" data-miles="20" type="button">20 mi</button>
+              <button class="pill" data-miles="0" type="button">All ATL</button>
+            </div>
+            <div class="row-gap">
+              <button id="btn-scan-area" class="btn btn-accent full-w" type="button">Scan this area for unlisted thrifts</button>
+            </div>
+            <div id="scan-status" class="hint-text"></div>
+          </div>
+
+          <div class="control-block">
+            <input id="search-input" class="input" type="search" placeholder="Filter by store name, city, or note..." />
+            <div class="chip-row" id="status-chips">
+              <button class="chip active" data-status="all" type="button">All</button>
+              <button class="chip" data-status="Needs Review" type="button">Needs Review</button>
+              <button class="chip" data-status="Unvisited" type="button">Unvisited</button>
+              <button class="chip" data-status="Visited" type="button">Visited</button>
+              <button class="chip" data-status="top" type="button">Top Tier 1</button>
+              <button class="chip" data-status="fav" type="button">Favorites</button>
+            </div>
+            <div class="row-between compact">
+              <select id="type-select" class="select">
+                <option value="all">All store types</option>
+                <option value="Goodwill">Goodwill</option>
+                <option value="Church/Community">Church / Community</option>
+                <option value="Independent">Independent</option>
+                <option value="Consignment">Consignment / Vintage</option>
+                <option value="Antique">Antique / Flea</option>
+                <option value="Other">Other</option>
+              </select>
+              <label class="check-inline">
+                <input id="chk-hide-skip" type="checkbox" checked />
+                <span>Hide Skip</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="list-header">
+            <span id="list-summary">0 stops in view</span>
+            <button id="btn-clear-candidates" class="link-btn hidden" type="button">Clear scan pins</button>
+          </div>
+          <div id="stops-list" class="stops-list"></div>
+        </section>
+
+        <!-- TAB 2: ALONG ROUTE CORRIDOR -->
+        <section id="tab-corridor" class="tab-panel">
+          <div class="control-block">
+            <label class="field-label" for="route-origin">Start from</label>
+            <div class="row-gap">
+              <select id="route-origin-mode" class="select">
+                <option value="center">Current Map Center</option>
+                <option value="gps">My GPS Location</option>
+                <option value="custom">Custom Address / Area</option>
+              </select>
+            </div>
+            <input id="route-origin" class="input hidden" type="text" placeholder="e.g. Alpharetta, GA" />
+
+            <label class="field-label" for="route-dest">Heading to</label>
+            <input id="route-dest" class="input" type="text" placeholder="e.g. Midtown Atlanta, GA" value="Midtown Atlanta, GA" />
+            <div class="preset-row">
+              <button class="mini-pill" data-dest="Midtown Atlanta, GA" type="button">Work / Midtown</button>
+              <button class="mini-pill" data-dest="Alpharetta, GA" type="button">Alpharetta</button>
+              <button class="mini-pill" data-dest="Marietta, GA" type="button">Marietta</button>
+              <button class="mini-pill" data-dest="Fayetteville, GA" type="button">Fayetteville</button>
+            </div>
+
+            <div class="row-between compact">
+              <span class="label">Corridor width</span>
+              <div class="pill-row compact" id="corridor-miles">
+                <button class="pill" data-miles="1" type="button">1 mi</button>
+                <button class="pill active" data-miles="2" type="button">2 mi</button>
+                <button class="pill" data-miles="3" type="button">3 mi</button>
+                <button class="pill" data-miles="5" type="button">5 mi</button>
+              </div>
+            </div>
+
+            <label class="check-inline">
+              <input id="chk-avoid-highways" type="checkbox" checked />
+              <span>Avoid highways (surface-road return)</span>
+            </label>
+
+            <div class="row-gap">
+              <button id="btn-calc-route" class="btn btn-primary full-w" type="button">Find Stops Along Route</button>
+              <button id="btn-clear-route" class="btn btn-ghost hidden" type="button">Clear</button>
+            </div>
+            <div id="route-summary" class="hint-text"></div>
+          </div>
+
+          <div class="list-header">
+            <span id="corridor-count">Run a route to see matching stops</span>
+          </div>
+          <div id="corridor-list" class="stops-list"></div>
+        </section>
+
+        <!-- MULTI-STOP RUN TRAY -->
+        <div id="run-tray" class="run-tray hidden">
+          <div class="row-between">
+            <strong id="run-tray-title">Run Queue (0)</strong>
+            <button id="btn-clear-run" class="link-btn" type="button">Clear</button>
+          </div>
+          <div id="run-tray-chips" class="run-chips"></div>
+          <button id="btn-open-gmaps-run" class="btn btn-primary full-w" type="button">Open Multi-Stop Route in Google Maps</button>
+        </div>
+
+        <!-- DETAIL DRAWER OVERLAY INSIDE SIDEBAR -->
+        <section id="detail-panel" class="detail-panel hidden">
+          <div class="detail-header">
+            <button id="btn-close-detail" class="btn btn-ghost btn-sm" type="button">Back</button>
+            <div class="detail-header-actions">
+              <button id="btn-detail-fav" class="btn btn-ghost btn-sm" type="button" title="Toggle Favorite">Star</button>
+              <a id="btn-detail-gmaps" class="btn btn-primary btn-sm" target="_blank" rel="noopener noreferrer">Navigate</a>
+            </div>
+          </div>
+          <div id="detail-body" class="detail-body"></div>
+        </section>
+      </aside>
+
+      <section class="map-stage">
+        <div id="map"></div>
+        <div id="crosshair" class="crosshair" aria-hidden="true">+</div>
+        <div class="map-legend">
+          <span><i class="dot dot-top"></i>Top 1</span>
+          <span><i class="dot dot-unvisited"></i>Unvisited</span>
+          <span><i class="dot dot-visited"></i>Visited</span>
+          <span><i class="dot dot-review"></i>Needs Review</span>
+          <span><i class="dot dot-candidate"></i>Unlisted Scan</span>
+        </div>
+        <button id="btn-mobile-drawer" class="mobile-drawer-btn" type="button">Stops &amp; Filters</button>
+      </section>
+    </main>
+
+    <!-- QUICK TRIAGE MODAL -->
+    <div id="triage-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="triage-title">
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <h2 id="triage-title">Quick Triage</h2>
+            <span id="triage-progress" class="hint-text">0 remaining</span>
+          </div>
+          <button id="btn-close-triage" class="btn btn-ghost btn-sm" type="button">Close (Esc)</button>
+        </div>
+        <div id="triage-body" class="modal-body"></div>
+      </div>
+    </div>
+
+
+    <!-- GOOGLE SHEET SYNC / PIN UNLOCK MODAL -->
+    <div id="sync-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="sync-title">
+      <div class="modal-card" style="width:460px;">
+        <div class="modal-head">
+          <div>
+            <h2 id="sync-title">Connect Google Sheet</h2>
+            <span id="sync-mode-label" class="hint-text">Syncs stops between Mac and iPhone</span>
+          </div>
+          <button id="btn-close-sync" class="btn btn-ghost btn-sm" type="button">Close</button>
+        </div>
+        <div class="modal-body">
+          <div class="edit-group">
+            <label class="field-label" for="sync-url">Apps Script Web App URL (ends in /exec)</label>
+            <input id="sync-url" class="input" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+          </div>
+          <div class="edit-group">
+            <label class="field-label" for="sync-pin">Personal PIN</label>
+            <input id="sync-pin" class="input" type="password" inputmode="text" placeholder="Enter your PIN" />
+          </div>
+          <div id="sync-error" class="hint-text" style="color:#b91c1c;"></div>
+          <div class="row-gap">
+            <button id="btn-save-sync" class="btn btn-primary full-w" type="button">Connect &amp; Load Sheet</button>
+            <button id="btn-disconnect-sync" class="btn btn-ghost hidden" type="button">Use Local</button>
+          </div>
+          <div id="sync-share-box" class="hours-box hidden">
+            <div class="label" style="margin-bottom:4px;">iPhone Quick-Setup Link (URL only, no PIN)</div>
+            <button id="btn-copy-setup-link" class="btn btn-ghost btn-sm full-w" type="button">Copy iPhone Link</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="toast" class="toast hidden"></div>
+  </div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
